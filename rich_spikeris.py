@@ -9,6 +9,7 @@
 # Vari droši skatīties kodu un izmantot atsevišķus fragmentus savā katalogs.py.
 # ==============================================================================
 
+
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
