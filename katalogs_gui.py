@@ -1,6 +1,6 @@
 # Filmu un spēļu katalogs v0.1 (B variants - Tkinter)
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, simpledialog
 import random
 
 katalogs = [
@@ -54,39 +54,90 @@ def ieteikt_nejausu():
         f"Iesaku apskatīt:\n\n{izveletais['nosaukums']} ({izveletais['tips']}, {izveletais['zanrs']})"
     )
 
+def dzest_izveleto():
+    izveletie_indeksi = saraksta_logs.curselection()
+    if not izveletie_indeksi:
+        messagebox.showwarning("Uzmanību", "Vispirms izvēlies ierakstu sarakstā!")
+        return
+    
+    indekss = izveletie_indeksi[0]
+    nosaukums = katalogs[indekss]["nosaukums"]
+    
+    if messagebox.askyesno("Apstiprināt dzēšanu", f"Vai tiešām dzēst '{nosaukums}'?"):
+        katalogs.pop(indekss)
+        atjaunot_sarakstu()
+
+def atzimet_ka_pabeigtu():
+    izveletie_indeksi = saraksta_logs.curselection()
+    if not izveletie_indeksi:
+        messagebox.showwarning("Uzmanību", "Vispirms izvēlies ierakstu sarakstā!")
+        return
+    
+    indekss = izveletie_indeksi[0]
+    ieraksts = katalogs[indekss]
+    
+    if ieraksts["statuss"].lower() == "pabeigts":
+        messagebox.showinfo("Info", f"'{ieraksts['nosaukums']}' jau ir atzīmēts kā pabeigts!")
+        return
+
+    # Paprasām lietotājam ievadīt vērtējumu no 1 līdz 10
+    jauns_vertejums = simpledialog.askinteger(
+        "Vērtējums",
+        f"Ievadi vērtējumu ierakstam '{ieraksts['nosaukums']}' (1-10):",
+        minvalue=1,
+        maxvalue=10
+    )
+
 logs = tk.Tk()
-logs.title("Filmu un spēļu katalogs v0.1")
-logs.geometry("450x500")
+logs.title("Filmu un spēļu katalogs v0.5")
+logs.geometry("520x530")
 
 tk.Label(logs, text="Mans katalogs").pack()
 
-saraksta_logs = tk.Listbox(logs, width=55, height=10)
+saraksta_logs = tk.Listbox(logs, width=65, height=10)
 saraksta_logs.pack(pady=5)
 
-# Poga nejaušajam ieteikumam
-tk.Button(logs, text="🎲 Ieteikt nejaušu no plānotajiem", command=ieteikt_nejausu).pack(pady=5)
+# Kopējais konteiners abām kolonnām
+kolonnu_ramis = tk.Frame(logs)
+kolonnu_ramis.pack(pady=10)
 
-tk.Label(logs, text="Nosaukums:").pack()
-ievade_nosaukums = tk.Entry(logs)
+# --- 1. KOLONNA (Kreisā puse: jauna ieraksta pievienošana) ---
+kreisa_kolonna = tk.Frame(kolonnu_ramis)
+kreisa_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
+
+tk.Label(kreisa_kolonna, text="Jauns ieraksts", font=("Arial", 10, "bold")).pack(pady=(0, 5))
+
+tk.Label(kreisa_kolonna, text="Nosaukums:").pack()
+ievade_nosaukums = tk.Entry(kreisa_kolonna)
 ievade_nosaukums.pack()
 
-tk.Label(logs, text="Tips (Filma/Spēle):").pack()
-ievade_tips = tk.Entry(logs)
+tk.Label(kreisa_kolonna, text="Tips (Filma/Spēle):").pack()
+ievade_tips = tk.Entry(kreisa_kolonna)
 ievade_tips.pack()
 
-tk.Label(logs, text="Žanrs:").pack()
-ievade_zanrs = tk.Entry(logs)
+tk.Label(kreisa_kolonna, text="Žanrs:").pack()
+ievade_zanrs = tk.Entry(kreisa_kolonna)
 ievade_zanrs.pack()
 
-tk.Label(logs, text="Vērtējums (0-10):").pack()
-ievade_vertejums = tk.Entry(logs)
+tk.Label(kreisa_kolonna, text="Vērtējums (0-10):").pack()
+ievade_vertejums = tk.Entry(kreisa_kolonna)
 ievade_vertejums.pack()
 
-tk.Label(logs, text="Statuss (Pabeigts/Plānots):").pack()
-ievade_statuss = tk.Entry(logs)
+tk.Label(kreisa_kolonna, text="Statuss (Pabeigts/Plānots):").pack()
+ievade_statuss = tk.Entry(kreisa_kolonna)
 ievade_statuss.pack()
 
-tk.Button(logs, text="Pievienot", command=pievienot_ierakstu).pack(pady=10)
+tk.Button(kreisa_kolonna, text="Pievienot", width=20, command=pievienot_ierakstu).pack(pady=10)
+
+# --- 2. KOLONNA (Labā puse: darbības ar sarakstu) ---
+laba_kolonna = tk.Frame(kolonnu_ramis)
+laba_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
+
+tk.Label(laba_kolonna, text="Darbības ar sarakstu", font=("Arial", 10, "bold")).pack(pady=(0, 5))
+
+tk.Button(laba_kolonna, text="🎲 Nejaušs plānotais", width=22, command=ieteikt_nejausu).pack(pady=5)
+tk.Button(laba_kolonna, text="✅ Atzīmēt kā pabeigtu", width=22, command=atzimet_ka_pabeigtu).pack(pady=5)
+tk.Button(laba_kolonna, text="🗑️ Dzēst izvēlēto", width=22, command=dzest_izveleto).pack(pady=5)
 
 atjaunot_sarakstu()
 logs.mainloop()
