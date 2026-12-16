@@ -1,15 +1,22 @@
-# Filmu un spēļu katalogs v0.6 (SQLite datu bāze)
+# Filmu un spēļu katalogs v0.7 (Krāsains dizains + SQLite)
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 import random
 import sqlite3
 
+# --- KRĀSU PALETE ---
+KRASA_FONS = "#1e272e"          # Tumši pelēkzils logs
+KRASA_KARTINA = "#2f3640"       # Nedaudz gaišāks fons sarakstam un laukiem
+KRASA_TEKSTS = "#f5f6fa"        # Gaiši balts teksts
+KRASA_POGA_PIEVIENOT = "#00a8ff" # Spilgti zila
+KRASA_POGA_NEJAUSS = "#9c88ff"   # Violeta
+KRASA_POGA_PABEIGTS = "#4cd137"  # Zaļa
+KRASA_POGA_DZEST = "#e84118"     # Sarkana
+
 # --- DATU BĀZES FUNKCIJAS ---
 def inicializet_db():
     savienojums = sqlite3.connect("katalogs.db")
     kursors = savienojums.cursor()
-    
-    # Izveidojam tabulu, ja tāda vēl neeksistē
     kursors.execute("""
         CREATE TABLE IF NOT EXISTS ieraksti (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -20,8 +27,6 @@ def inicializet_db():
             statuss TEXT NOT NULL
         )
     """)
-    
-    # Pārbaudām, vai tabula ir tukša; ja ir — pievienojam sākotnējos paraugus
     kursors.execute("SELECT COUNT(*) FROM ieraksti")
     if kursors.fetchone()[0] == 0:
         sakotnejie = [
@@ -34,7 +39,6 @@ def inicializet_db():
             "INSERT INTO ieraksti (nosaukums, tips, zanrs, vertejums, statuss) VALUES (?, ?, ?, ?, ?)",
             sakotnejie
         )
-    
     savienojums.commit()
     savienojums.close()
 
@@ -45,7 +49,6 @@ def ieladet_no_db():
     rindas = kursors.fetchall()
     savienojums.close()
     
-    # Pārveidojam datu bāzes rindas sarakstā ar vārdnīcām
     saraksts = []
     for r in rindas:
         saraksts.append({
@@ -63,10 +66,10 @@ katalogs = []
 
 def atjaunot_sarakstu():
     global katalogs
-    katalogs = ieladet_no_db()  # Vienmēr nolasām jaunākos datus no DB
+    katalogs = ieladet_no_db()
     saraksta_logs.delete(0, tk.END)
     for ieraksts in katalogs:
-        teksts = f"{ieraksts['nosaukums']} ({ieraksts['tips']}) - {ieraksts['vertejums']}/10 [{ieraksts['statuss']}]"
+        teksts = f" {ieraksts['nosaukums']} ({ieraksts['tips']}) - {ieraksts['vertejums']}/10 [{ieraksts['statuss']}]"
         saraksta_logs.insert(tk.END, teksts)
 
 def iegut_izveleto_indeksu():
@@ -94,7 +97,6 @@ def pievienot_ierakstu():
         messagebox.showerror("Kļūda", "Vērtējumam jābūt skaitlim no 0 līdz 10!")
         return
 
-    # Saglabājam jauno ierakstu SQLite datu bāzē
     savienojums = sqlite3.connect("katalogs.db")
     kursors = savienojums.cursor()
     kursors.execute(
@@ -168,54 +170,77 @@ def atzimet_ka_pabeigtu():
 inicializet_db()
 
 logs = tk.Tk()
-logs.title("Filmu un spēļu katalogs v0.6 (SQLite)")
-logs.geometry("520x530")
+logs.title("Filmu un spēļu katalogs v0.7")
+logs.geometry("540x560")
+logs.configure(bg=KRASA_FONS)
 
-tk.Label(logs, text="Mans katalogs").pack()
+tk.Label(
+    logs, text="🎬 Mans filmu un spēļu katalogs 🎮", 
+    bg=KRASA_FONS, fg=KRASA_TEKSTS, font=("Arial", 13, "bold")
+).pack(pady=(12, 5))
 
-saraksta_logs = tk.Listbox(logs, width=65, height=10)
+saraksta_logs = tk.Listbox(
+    logs, width=65, height=10,
+    bg=KRASA_KARTINA, fg=KRASA_TEKSTS,
+    selectbackground="#00a8ff", selectforeground="white",
+    font=("Arial", 10), bd=0, highlightthickness=1, highlightbackground="#485460"
+)
 saraksta_logs.pack(pady=5)
 
-kolonnu_ramis = tk.Frame(logs)
+kolonnu_ramis = tk.Frame(logs, bg=KRASA_FONS)
 kolonnu_ramis.pack(pady=10)
 
 # --- 1. KOLONNA (Jauns ieraksts) ---
-kreisa_kolonna = tk.Frame(kolonnu_ramis)
+kreisa_kolonna = tk.Frame(kolonnu_ramis, bg=KRASA_FONS)
 kreisa_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
 
-tk.Label(kreisa_kolonna, text="Jauns ieraksts", font=("Arial", 10, "bold")).pack(pady=(0, 5))
+tk.Label(kreisa_kolonna, text="Jauns ieraksts", bg=KRASA_FONS, fg="#00a8ff", font=("Arial", 11, "bold")).pack(pady=(0, 5))
 
-tk.Label(kreisa_kolonna, text="Nosaukums:").pack()
-ievade_nosaukums = tk.Entry(kreisa_kolonna)
-ievade_nosaukums.pack()
+def izveidot_lauku(vecaks, teksts):
+    tk.Label(vecaks, text=teksts, bg=KRASA_FONS, fg=KRASA_TEKSTS, font=("Arial", 9)).pack(pady=(3, 0))
+    lauks = tk.Entry(vecaks, bg=KRASA_KARTINA, fg=KRASA_TEKSTS, insertbackground="white", bd=1, relief="flat", width=24)
+    lauks.pack(ipady=3)
+    return lauks
 
-tk.Label(kreisa_kolonna, text="Tips (Filma/Spēle):").pack()
-ievade_tips = tk.Entry(kreisa_kolonna)
-ievade_tips.pack()
+ievade_nosaukums = izveidot_lauku(kreisa_kolonna, "Nosaukums:")
+ievade_tips = izveidot_lauku(kreisa_kolonna, "Tips (Filma/Spēle):")
+ievade_zanrs = izveidot_lauku(kreisa_kolonna, "Žanrs:")
+ievade_vertejums = izveidot_lauku(kreisa_kolonna, "Vērtējums (0-10):")
+ievade_statuss = izveidot_lauku(kreisa_kolonna, "Statuss (Pabeigts/Plānots):")
 
-tk.Label(kreisa_kolonna, text="Žanrs:").pack()
-ievade_zanrs = tk.Entry(kreisa_kolonna)
-ievade_zanrs.pack()
-
-tk.Label(kreisa_kolonna, text="Vērtējums (0-10):").pack()
-ievade_vertejums = tk.Entry(kreisa_kolonna)
-ievade_vertejums.pack()
-
-tk.Label(kreisa_kolonna, text="Statuss (Pabeigts/Plānots):").pack()
-ievade_statuss = tk.Entry(kreisa_kolonna)
-ievade_statuss.pack()
-
-tk.Button(kreisa_kolonna, text="Pievienot", width=20, command=pievienot_ierakstu).pack(pady=10)
+tk.Button(
+    kreisa_kolonna, text="➕ Pievienot", width=20,
+    bg=KRASA_POGA_PIEVIENOT, fg="white", activebackground="#0097e6",
+    font=("Arial", 10, "bold"), bd=0, pady=5, cursor="hand2",
+    command=pievienot_ierakstu
+).pack(pady=12)
 
 # --- 2. KOLONNA (Darbības) ---
-laba_kolonna = tk.Frame(kolonnu_ramis)
+laba_kolonna = tk.Frame(kolonnu_ramis, bg=KRASA_FONS)
 laba_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
 
-tk.Label(laba_kolonna, text="Darbības ar sarakstu", font=("Arial", 10, "bold")).pack(pady=(0, 5))
+tk.Label(laba_kolonna, text="Darbības ar sarakstu", bg=KRASA_FONS, fg="#fbc531", font=("Arial", 11, "bold")).pack(pady=(0, 5))
 
-tk.Button(laba_kolonna, text="🎲 Nejaušs plānotais", width=22, command=ieteikt_nejausu).pack(pady=5)
-tk.Button(laba_kolonna, text="✅ Atzīmēt kā pabeigtu", width=22, command=atzimet_ka_pabeigtu).pack(pady=5)
-tk.Button(laba_kolonna, text="🗑️ Dzēst izvēlēto", width=22, command=dzest_izveleto).pack(pady=5)
+tk.Button(
+    laba_kolonna, text="🎲 Nejaušs plānotais", width=22,
+    bg=KRASA_POGA_NEJAUSS, fg="white", activebackground="#8c7ae6",
+    font=("Arial", 10, "bold"), bd=0, pady=6, cursor="hand2",
+    command=ieteikt_nejausu
+).pack(pady=6)
+
+tk.Button(
+    laba_kolonna, text="✅ Atzīmēt kā pabeigtu", width=22,
+    bg=KRASA_POGA_PABEIGTS, fg="white", activebackground="#44bd32",
+    font=("Arial", 10, "bold"), bd=0, pady=6, cursor="hand2",
+    command=atzimet_ka_pabeigtu
+).pack(pady=6)
+
+tk.Button(
+    laba_kolonna, text="🗑️ Dzēst izvēlēto", width=22,
+    bg=KRASA_POGA_DZEST, fg="white", activebackground="#c23616",
+    font=("Arial", 10, "bold"), bd=0, pady=6, cursor="hand2",
+    command=dzest_izveleto
+).pack(pady=6)
 
 atjaunot_sarakstu()
 logs.mainloop()
