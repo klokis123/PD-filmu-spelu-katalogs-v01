@@ -1,35 +1,108 @@
-# Filmu un spēļu katalogs v0.1 (B variants - Tkinter)
+# Filmu un spēļu katalogs v0.6 (SQLite datu bāze)
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 import random
+import sqlite3
 
-katalogs = [
-    {"nosaukums": "Interstellar", "tips": "Filma", "zanrs": "Sci-Fi", "vertejums": 9, "statuss": "Pabeigts"},
-    {"nosaukums": "The Witcher 3", "tips": "Spēle", "zanrs": "RPG", "vertejums": 10, "statuss": "Pabeigts"},
-    {"nosaukums": "Dune: Part Two", "tips": "Filma", "zanrs": "Sci-Fi", "vertejums": 0, "statuss": "Plānots"},
-    {"nosaukums": "Minecraft", "tips": "Spēle", "zanrs": "Sandbox", "vertejums": 8, "statuss": "Pabeigts"}
-]
+# --- DATU BĀZES FUNKCIJAS ---
+def inicializet_db():
+    savienojums = sqlite3.connect("katalogs.db")
+    kursors = savienojums.cursor()
+    
+    # Izveidojam tabulu, ja tāda vēl neeksistē
+    kursors.execute("""
+        CREATE TABLE IF NOT EXISTS ieraksti (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nosaukums TEXT NOT NULL,
+            tips TEXT NOT NULL,
+            zanrs TEXT,
+            vertejums INTEGER,
+            statuss TEXT NOT NULL
+        )
+    """)
+    
+    # Pārbaudām, vai tabula ir tukša; ja ir — pievienojam sākotnējos paraugus
+    kursors.execute("SELECT COUNT(*) FROM ieraksti")
+    if kursors.fetchone()[0] == 0:
+        sakotnejie = [
+            ("Interstellar", "Filma", "Sci-Fi", 9, "Pabeigts"),
+            ("The Witcher 3", "Spēle", "RPG", 10, "Pabeigts"),
+            ("Dune: Part Two", "Filma", "Sci-Fi", 0, "Plānots"),
+            ("Minecraft", "Spēle", "Sandbox", 8, "Pabeigts")
+        ]
+        kursors.executemany(
+            "INSERT INTO ieraksti (nosaukums, tips, zanrs, vertejums, statuss) VALUES (?, ?, ?, ?, ?)",
+            sakotnejie
+        )
+    
+    savienojums.commit()
+    savienojums.close()
+
+def ieladet_no_db():
+    savienojums = sqlite3.connect("katalogs.db")
+    kursors = savienojums.cursor()
+    kursors.execute("SELECT id, nosaukums, tips, zanrs, vertejums, statuss FROM ieraksti")
+    rindas = kursors.fetchall()
+    savienojums.close()
+    
+    # Pārveidojam datu bāzes rindas sarakstā ar vārdnīcām
+    saraksts = []
+    for r in rindas:
+        saraksts.append({
+            "id": r[0],
+            "nosaukums": r[1],
+            "tips": r[2],
+            "zanrs": r[3],
+            "vertejums": r[4],
+            "statuss": r[5]
+        })
+    return saraksts
+
+# --- SASKARNES UN LOĢIKAS FUNKCIJAS ---
+katalogs = []
 
 def atjaunot_sarakstu():
+    global katalogs
+    katalogs = ieladet_no_db()  # Vienmēr nolasām jaunākos datus no DB
     saraksta_logs.delete(0, tk.END)
     for ieraksts in katalogs:
-        teksts = f"{ieraksts['nosaukums']} ({ieraksts['tips']}) - {ieraksts['vertejums']}/10"
+        teksts = f"{ieraksts['nosaukums']} ({ieraksts['tips']}) - {ieraksts['vertejums']}/10 [{ieraksts['statuss']}]"
         saraksta_logs.insert(tk.END, teksts)
 
-def pievienot_ierakstu():
-    n = ievade_nosaukums.get()
-    t = ievade_tips.get()
-    z = ievade_zanrs.get()
-    v = int(ievade_vertejums.get())
-    s = ievade_statuss.get()
+def iegut_izveleto_indeksu():
+    izveletie = saraksta_logs.curselection()
+    if not izveletie:
+        messagebox.showwarning("Uzmanību", "Vispirms sarakstā iezīmē kādu ierakstu!")
+        return None
+    return izveletie[0]
 
-    katalogs.append({
-        "nosaukums": n,
-        "tips": t,
-        "zanrs": z,
-        "vertejums": v,
-        "statuss": s
-    })
+def pievienot_ierakstu():
+    n = ievade_nosaukums.get().strip()
+    t = ievade_tips.get().strip()
+    z = ievade_zanrs.get().strip()
+    s = ievade_statuss.get().strip()
+
+    if not n or not t or not s:
+        messagebox.showwarning("Uzmanību", "Lūdzu, aizpildi nosaukumu, tipu un statusu!")
+        return
+
+    try:
+        v = int(ievade_vertejums.get())
+        if not (0 <= v <= 10):
+            raise ValueError
+    except ValueError:
+        messagebox.showerror("Kļūda", "Vērtējumam jābūt skaitlim no 0 līdz 10!")
+        return
+
+    # Saglabājam jauno ierakstu SQLite datu bāzē
+    savienojums = sqlite3.connect("katalogs.db")
+    kursors = savienojums.cursor()
+    kursors.execute(
+        "INSERT INTO ieraksti (nosaukums, tips, zanrs, vertejums, statuss) VALUES (?, ?, ?, ?, ?)",
+        (n, t, z, v, s)
+    )
+    savienojums.commit()
+    savienojums.close()
 
     ievade_nosaukums.delete(0, tk.END)
     ievade_tips.delete(0, tk.END)
@@ -39,15 +112,10 @@ def pievienot_ierakstu():
     atjaunot_sarakstu()
 
 def ieteikt_nejausu():
-    # 1. Izfiltrējam tikai tos ierakstus, kuru statuss ir "Plānots"
     planotie = [ieraksts for ieraksts in katalogs if ieraksts["statuss"].lower() == "plānots"]
-    
-    # 2. Pārbaudām, vai sarakstā vispār ir kāds plānots ieraksts
     if not planotie:
         messagebox.showinfo("Ieteikums", "Sarakstā nav neviena ieraksta ar statusu 'Plānots'!")
         return
-    
-    # 3. Izvēlamies vienu nejaušu ierakstu un parādām to
     izveletais = random.choice(planotie)
     messagebox.showinfo(
         "Nejaušais ieteikums", 
@@ -55,41 +123,52 @@ def ieteikt_nejausu():
     )
 
 def dzest_izveleto():
-    izveletie_indeksi = saraksta_logs.curselection()
-    if not izveletie_indeksi:
-        messagebox.showwarning("Uzmanību", "Vispirms izvēlies ierakstu sarakstā!")
+    indekss = iegut_izveleto_indeksu()
+    if indekss is None:
         return
     
-    indekss = izveletie_indeksi[0]
-    nosaukums = katalogs[indekss]["nosaukums"]
-    
-    if messagebox.askyesno("Apstiprināt dzēšanu", f"Vai tiešām dzēst '{nosaukums}'?"):
-        katalogs.pop(indekss)
+    ieraksts = katalogs[indekss]
+    if messagebox.askyesno("Apstiprināt dzēšanu", f"Vai tiešām dzēst '{ieraksts['nosaukums']}'?"):
+        savienojums = sqlite3.connect("katalogs.db")
+        kursors = savienojums.cursor()
+        kursors.execute("DELETE FROM ieraksti WHERE id = ?", (ieraksts["id"],))
+        savienojums.commit()
+        savienojums.close()
         atjaunot_sarakstu()
 
 def atzimet_ka_pabeigtu():
-    izveletie_indeksi = saraksta_logs.curselection()
-    if not izveletie_indeksi:
-        messagebox.showwarning("Uzmanību", "Vispirms izvēlies ierakstu sarakstā!")
+    indekss = iegut_izveleto_indeksu()
+    if indekss is None:
         return
     
-    indekss = izveletie_indeksi[0]
     ieraksts = katalogs[indekss]
-    
     if ieraksts["statuss"].lower() == "pabeigts":
         messagebox.showinfo("Info", f"'{ieraksts['nosaukums']}' jau ir atzīmēts kā pabeigts!")
         return
 
-    # Paprasām lietotājam ievadīt vērtējumu no 1 līdz 10
     jauns_vertejums = simpledialog.askinteger(
         "Vērtējums",
         f"Ievadi vērtējumu ierakstam '{ieraksts['nosaukums']}' (1-10):",
         minvalue=1,
         maxvalue=10
     )
+    
+    if jauns_vertejums is not None:
+        savienojums = sqlite3.connect("katalogs.db")
+        kursors = savienojums.cursor()
+        kursors.execute(
+            "UPDATE ieraksti SET statuss = 'Pabeigts', vertejums = ? WHERE id = ?",
+            (jauns_vertejums, ieraksts["id"])
+        )
+        savienojums.commit()
+        savienojums.close()
+        atjaunot_sarakstu()
+
+# --- PROGRAMMAS PALAIŠANA ---
+inicializet_db()
 
 logs = tk.Tk()
-logs.title("Filmu un spēļu katalogs v0.5")
+logs.title("Filmu un spēļu katalogs v0.6 (SQLite)")
 logs.geometry("520x530")
 
 tk.Label(logs, text="Mans katalogs").pack()
@@ -97,11 +176,10 @@ tk.Label(logs, text="Mans katalogs").pack()
 saraksta_logs = tk.Listbox(logs, width=65, height=10)
 saraksta_logs.pack(pady=5)
 
-# Kopējais konteiners abām kolonnām
 kolonnu_ramis = tk.Frame(logs)
 kolonnu_ramis.pack(pady=10)
 
-# --- 1. KOLONNA (Kreisā puse: jauna ieraksta pievienošana) ---
+# --- 1. KOLONNA (Jauns ieraksts) ---
 kreisa_kolonna = tk.Frame(kolonnu_ramis)
 kreisa_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
 
@@ -129,7 +207,7 @@ ievade_statuss.pack()
 
 tk.Button(kreisa_kolonna, text="Pievienot", width=20, command=pievienot_ierakstu).pack(pady=10)
 
-# --- 2. KOLONNA (Labā puse: darbības ar sarakstu) ---
+# --- 2. KOLONNA (Darbības) ---
 laba_kolonna = tk.Frame(kolonnu_ramis)
 laba_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
 
