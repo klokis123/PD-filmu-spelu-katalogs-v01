@@ -171,7 +171,7 @@ inicializet_db()
 
 logs = tk.Tk()
 logs.title("Filmu un spēļu katalogs v0.7")
-logs.geometry("540x560")
+logs.geometry("540x600")
 logs.configure(bg=KRASA_FONS)
 
 tk.Label(
@@ -222,21 +222,21 @@ laba_kolonna.pack(side=tk.LEFT, padx=20, anchor="n")
 tk.Label(laba_kolonna, text="Darbības ar sarakstu", bg=KRASA_FONS, fg="#fbc531", font=("Arial", 11, "bold")).pack(pady=(0, 5))
 
 tk.Button(
-    laba_kolonna, text="🎲 Nejaušs plānotais", width=22,
+    laba_kolonna, text=" Nejaušs plānotais", width=22,
     bg=KRASA_POGA_NEJAUSS, fg="white", activebackground="#8c7ae6",
     font=("Arial", 10, "bold"), bd=0, pady=6, cursor="hand2",
     command=ieteikt_nejausu
 ).pack(pady=6)
 
 tk.Button(
-    laba_kolonna, text="✅ Atzīmēt kā pabeigtu", width=22,
+    laba_kolonna, text=" Atzīmēt kā pabeigtu", width=22,
     bg=KRASA_POGA_PABEIGTS, fg="white", activebackground="#44bd32",
     font=("Arial", 10, "bold"), bd=0, pady=6, cursor="hand2",
     command=atzimet_ka_pabeigtu
 ).pack(pady=6)
 
 tk.Button(
-    laba_kolonna, text="🗑️ Dzēst izvēlēto", width=22,
+    laba_kolonna, text=" Dzēst izvēlēto", width=22,
     bg=KRASA_POGA_DZEST, fg="white", activebackground="#c23616",
     font=("Arial", 10, "bold"), bd=0, pady=6, cursor="hand2",
     command=dzest_izveleto
